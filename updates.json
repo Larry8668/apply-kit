@@ -36,6 +36,11 @@
           "version": "0.8.0",
           "update_link": "https://github.com/Larry8668/apply-kit/releases/download/v0.8.0/3a757d16e43b4d8f9342-0.8.0.xpi",
           "update_hash": "sha256:e55c12df3c7696d19e3940b8146b9cd377f7c19e337882994f31014a6d768807"
+        },
+        {
+          "version": "0.9.0",
+          "update_link": "https://github.com/Larry8668/apply-kit/releases/download/v0.9.0/3a757d16e43b4d8f9342-0.9.0.xpi",
+          "update_hash": "sha256:1f75a3e933bc613df69388b386e03c0a895b91d1c4960dd279b2daea1f809fd6"
         }
       ]
     }
