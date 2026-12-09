@@ -150,3 +150,22 @@ function showSpan(entry) {
   const end = entry.current ? "present" : showMonth(entry.end);
   return [showMonth(entry.start), end].filter(Boolean).join(" – ");
 }
+
+// ---------- Job boards ----------
+// Which company's board a careers link belongs to, on the hosted platforms that publish
+// their open roles as public data. Used to watch a company for new roles.
+function boardOf(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  const first = u.pathname.split("/").filter(Boolean)[0] || "";
+  const board = (ats, slug) => (/^[\w.-]{2,80}$/.test(slug || "") ? { ats, slug: ats === "smartrecruiters" ? slug : slug.toLowerCase() } : null);
+  if (/(^|\.)greenhouse\.io$/.test(host)) return board("greenhouse", u.searchParams.get("for") || (first === "embed" ? "" : first));
+  if (host === "jobs.lever.co") return board("lever", first);
+  if (host === "jobs.ashbyhq.com") return board("ashby", first);
+  if (host === "apply.workable.com") return first === "j" ? null : board("workable", first);
+  if (/^(jobs|careers)\.smartrecruiters\.com$/.test(host)) return board("smartrecruiters", first);
+  const rec = host.match(/^([a-z0-9-]+)\.recruitee\.com$/);
+  if (rec) return board("recruitee", rec[1]);
+  return null;
+}

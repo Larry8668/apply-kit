@@ -19,7 +19,9 @@ It's a personal project, built for one person's job search and shared in case it
 
 - **Review, then fill.** On pages that look like job applications (Greenhouse, Lever, Workday, Ashby, company career pages, and similar), a "Review N fields" button appears in the bottom-right corner. It opens a panel listing every field it would fill and the value it would use. Untick anything you don't want, tap the target icon to find a field on the page, then tap "Fill". Afterwards the panel shows what was filled, with Undo. Filled fields are highlighted in yellow. It never overwrites anything you've already typed, and it never submits the form.
 - **Hidden fields stay empty unless you tick them.** Fields you can't see (tiny, transparent, off-screen, clipped away, or covered by something else) are listed separately under "Hidden on the page" and start unticked, so a page can't quietly collect more than it shows.
-- **Resume.** Upload fields labelled resume or CV get your PDF, listed in the review panel like any other field. Add the PDF in settings, either by uploading it or from a link (Google Drive, Google Docs, Dropbox, or a direct PDF link). See [Resume](#resume).
+- **Job watch.** Say which job titles and places you're after and which companies you'd like to work at, and Apply Kit checks their public job boards (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee) and a few public job feeds every few hours. Matching roles collect on the Jobs page, new ones marked. "Apply" opens the application with the review panel already up. It finds and prepares; it never submits. See [Job watch](#job-watch).
+- **Corner button.** On job and application pages a small round button stays in the corner. It opens a menu to review and fill the page, copy a detail, see new jobs, open your applications or settings, and "Watch" the company whose job board you're on. It can be hidden per site, shown on every page, or turned off, in settings under About.
+- **Resume.** Upload fields labelled resume or CV get your PDF, listed in the review panel like any other field. Add the PDF in settings, either by uploading it or from a link (Google Drive, Google Docs, Dropbox, or a direct PDF link). Settings shows a preview of the exact file that will be attached. See [Resume](#resume).
 - **Work history and education.** Add jobs (company, title, location, dates, "I currently work here", description) and schools (school, degree, field of study, grade, city, state, country, dates) in settings, in priority order. Fields in a form's experience or education section get the matching entry: job slot 1 gets your first job, slot 2 your second, and a form with room for one gets the first. A "Country" in the education section is the school's, not your home country. Dates are filled in whatever shape the form wants (month and year menus, `MM/YYYY`, a year, a date picker), and degree menus match by level ("B.Tech" → "Bachelor's").
 - **Pay details.** Current total pay, fixed, variable and stock parts, a free-text breakdown, and expected salary are separate fields, so "Current CTC" and "Expected CTC" each get the right number.
 - **Suggestions as you go.** When you tap into a field, a small box offers the matching profile value, plus up to three saved answers if the field is a longer question. Tap one to fill it, or ⧉ to copy it.
@@ -30,7 +32,7 @@ It's a personal project, built for one person's job search and shared in case it
 - **Searchable dropdowns.** Country, city and yes/no questions on Greenhouse's newer forms (and other sites using the same react-select widget) are picked from the site's own list. When several options match, such as cities called San Francisco, your state and country decide. Anything that can't be matched is listed under "Fill these by hand".
 - **Applications.** Every form you fill is logged on that device with the company and role picked up from the page, the link, the date and which fields were filled. The Applications page (also one tap from the toolbar menu) has status tracking (Filled, Applied, Interviewing, Offer, Rejected, Withdrawn), filters, search and notes, and exports to Excel (.xlsx) or CSV. It can be turned off.
 - **Extra fields.** For anything the profile doesn't cover, such as EEO questions or referral codes, add a name, some label keywords, and a value in settings.
-- **Toolbar menu.** "Copy a detail", "My applications" and "Settings" are here too. "Fill this page" works on any page, including ones not recognised as an application. It reviews every part of the page in one list, grouped by site. Forms embedded from known application platforms start ticked. Anything from an unrelated site, like an ad, is flagged "Other site" and starts unticked. "Edit profile" opens settings.
+- **Toolbar menu.** "Copy a detail", "Jobs" (with a count of new ones, also shown on the toolbar button), "My applications" and "Settings" are here too. "Fill this page" works on any page, including ones not recognised as an application. It reviews every part of the page in one list, grouped by site. Forms embedded from known application platforms start ticked. Anything from an unrelated site, like an ad, is flagged "Other site" and starts unticked. "Edit profile" opens settings.
 
 ## Install
 
@@ -47,11 +49,16 @@ Everything you enter stays in your browser. Apply Kit has no server, no analytic
 
 | Access | Why |
 | --- | --- |
-| `storage` | Keeps your profile, saved answers, resume and applications log in Firefox's extension storage. |
+| `storage` | Keeps your profile, saved answers, resume, applications log and jobs list in Firefox's extension storage. |
+| `alarms` | A timer for the job watch's background check. Firefox doesn't ask about this one. |
+| The job boards and feeds it reads (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Remote OK, Remotive, Jobicy, Arbeitnow) | Lets the job watch download their public listings without Firefox attaching the extension's address, which is unique to your install, to each request. Firefox doesn't ask again for these: they fall under "runs on every site". |
 | Runs on every site | Needed to spot application forms wherever they're hosted, including company careers pages. To decide whether a page looks like an application, it checks the address and title, and on pages with an upload field, the start of the visible text. It reads form labels to match fields, and only writes into a form when you tap Fill or pick a suggestion. None of this is stored or sent anywhere. |
 | Reach one site, on request (optional) | Only if you add a resume link. Firefox asks you first, and the permission covers just that link's site. Removing the resume gives it back. |
 
-Your details only leave the browser in two ways: into the form fields you choose to fill, and, on desktop, through Firefox Sync, which encrypts them on your device first. The only other network requests are for updates: Firefox reads this repo's `updates.json` on GitHub about once a day, and the "Check for updates" button in settings reads the same file when you tap it. Neither sends any of your data. The code is plain JavaScript with no build step and no third-party code inside the extension, so it's quick to check yourself, starting in [`extension/`](extension).
+Your details only leave the browser in two ways: into the form fields you choose to fill, and, on desktop, through Firefox Sync, which encrypts them on your device first. The other network requests download public information and send none of yours:
+
+- **Updates.** Firefox reads this repo's `updates.json` on GitHub about once a day, and the "Check for updates" button in settings reads the same file when you tap it.
+- **Job watch, only once you turn it on.** It downloads the public job listings of the companies you chose, and searches the job feeds you left ticked. Those sites see the request any visitor makes: your IP address, the company board being read, and for two feeds (Remotive, Jobicy) the job titles you're searching for. No cookies or profile details are sent, and nothing that identifies your install. It's off until you add something to look for. The code is plain JavaScript with no build step and no third-party code inside the extension, so it's quick to check yourself, starting in [`extension/`](extension).
 
 ## Try it without installing (temporary)
 
@@ -72,6 +79,20 @@ A temporary add-on is removed when Firefox restarts. To keep it, and to get it o
 Sync storage is about 100 KB total, with 8 KB per saved answer (roughly 7,000 characters). That's plenty for a profile and dozens of answers. Settings shows how much you're using.
 
 How it works: the profile, extra fields and saved answers live in the extension's `storage.sync` area. Each device keeps a copy inside its Firefox profile folder, so everything works offline. On desktop, when Firefox Sync runs, it uploads changes to Mozilla's sync servers and pulls down changes from your other devices. The data is encrypted on your device with a key derived from your Firefox account password before it's uploaded, so Mozilla stores it but can't read it. Apply Kit has no server of its own and sends nothing anywhere itself. If you're not signed in to Firefox Sync, the data just stays on that device. One catch: if you reset a forgotten Firefox account password, synced data can be wiped. Keep an exported backup.
+
+## Job watch
+
+Open settings → Jobs.
+
+1. **What to look for.** Job titles ("software engineer, backend"), places ("Bengaluru, India, remote") and titles to skip ("intern, manager"), separated by commas. A job is listed when its title has one of your titles and its location has one of your places. "remote" means open to anyone anywhere; for remote roles limited to a country, add the country.
+2. **Companies to watch.** Type a name or paste a link to one of the company's job listings. Apply Kit finds its board on Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee. On one of those boards, the corner button's "Watch" does the same, and "Add companies from my applications" picks up ones you've already applied to.
+3. **Job feeds.** Remote OK, Remotive and Jobicy (remote roles) and Arbeitnow (Germany and Europe) are searched with your job titles.
+
+Checks run every 6 hours by default while Firefox is open, and when you tap "Check now". Each job can be saved, hidden, or opened with "Apply", which opens the application in a new tab and brings up the review panel by itself once the form is there. A job you opened is marked Opened, then Filled once you fill its form. A saved job whose listing closes stays in the list, marked "Listing closed".
+
+What you're looking for and the companies you watch sync with your profile and travel in a backup or transfer code. The jobs found stay on each device.
+
+It can't read LinkedIn, Indeed, Naukri or similar sites: they have no public listing data, and their terms don't allow collecting it. Workday-hosted boards aren't covered yet either.
 
 ## Resume
 
@@ -115,15 +136,17 @@ The extension lives in `extension/`. The repo root holds tooling only.
 | `extension/manifest.json` | Extension config. Uses Manifest V2, which Firefox fully supports and which grants site access at install, so there's no extra permission step on Android. |
 | `extension/rules.js` | Profile fields and the patterns used to recognise them on forms. Edit this to add fields or tune matching. |
 | `extension/storage.js` | Reads and writes extension storage: `storage.sync` for the profile and answers, `storage.local` for the resume PDF. |
-| `extension/content.js` | Finds fields, fills them, and shows the suggestion box, the review panel and the fill button. |
-| `extension/options.*` | Settings, split into pages: Profile, Saved answers, Resume, Applications, Backup & sync, About. `options.html#applications` opens a page directly. |
+| `extension/content.js` | Finds fields, fills them, and shows the suggestion box, the review panel, the fill button and the corner button's menu. |
+| `extension/jobs.js` | The job watch: reads company job boards and feeds, matches them against what you're looking for, and keeps the list. |
+| `extension/background.js` | Runs the job check on a timer, shows the new-jobs count on the toolbar button, and opens settings pages for the corner button. |
+| `extension/options.*` | Settings, split into pages: Profile, Saved answers, Resume, Jobs, Applications, Backup & sync, About. `options.html#applications` opens a page directly. |
 | `extension/xlsx.js` | Writes the Excel export. A few XML files in an uncompressed zip, no library. |
 | `extension/popup.*` | Toolbar menu. |
 | `updates.json` | Update manifest Firefox checks for new versions. Written by the release workflow. |
 | `docs/screenshots/` | Images used in this README. |
 | `package.json` | Dev scripts (see below). |
-| `tests/` | End-to-end tests in Firefox (`npm run test:e2e`). |
-| `.github/workflows/` | Lint and end-to-end tests on every push and PR; sign and release on demand. |
+| `tests/` | End-to-end tests in Firefox (`npm run test:e2e`) and job-watch tests that need no browser (`npm run test:unit`). |
+| `.github/workflows/` | Lint, unit and end-to-end tests on every push and PR; sign and release on demand. |
 | `.github/dependabot.yml` | Weekly update checks for `web-ext` and the GitHub Actions used in CI. |
 
 ## Development
@@ -135,7 +158,8 @@ Run `npm install` once, then from the repo root:
 | `npm run lint` | Checks the extension with Mozilla's linter, as a self-hosted add-on (so `update_url` is allowed). |
 | `npm start` | Opens desktop Firefox with the extension loaded. |
 | `npm run start:android -- --android-device=DEVICE_ID` | Runs it in Firefox on a USB-connected Android phone. Needs `adb` installed, USB debugging on in the phone's developer options, and "Remote debugging via USB" on in Firefox's settings. `adb devices` lists the device ID. If more than one Firefox build is installed, add `--firefox-apk=org.mozilla.firefox`. |
-| `npm run test:e2e` | Loads the extension into a headless Firefox and checks a test form: visible fields are ticked and filled, fields the page hides (tiny, see-through, off the page, covered, or clipped) start unticked and stay empty, Undo works, and the page's own scripts can't reach the panel or the extension. Needs Firefox installed; set `HEADED=1` to watch. |
+| `npm run test:unit` | Checks the job watch with canned job-board answers: matching titles and places, keeping what you saved or hid between checks, and reading careers links. No browser or network needed. |
+| `npm run test:e2e` | Loads the extension into a headless Firefox and checks a test form: visible fields are ticked and filled, fields the page hides (tiny, see-through, off the page, covered, or clipped) start unticked and stay empty, Undo works, and the page's own scripts can't reach the panel or the extension. Needs Firefox installed; set `HEADED=1` to watch. To test with a Firefox other than the installed one, set `SE_BROWSER_PATH` to its `firefox` binary. |
 | `npm run sign` | Signs an unlisted `.xpi` into `web-ext-artifacts/`. Reads `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` from the environment. |
 
 ## Signing locally
@@ -171,6 +195,7 @@ Mozilla signs each version number exactly once. Trying to sign a version that's 
 - **Extra job or school slots** that a form only creates when you press "Add another" aren't added for you. Press it, then tap Review again to fill the new slot.
 - **Workday dropdowns** use Workday's own widgets rather than react-select, so they still need a manual tap. How to handle them is worked out (open the prompt, match the option, confirm the selected value appears); it needs a live Workday application to test against.
 - **Undo** clears most searchable dropdowns, but a few (like Greenhouse's city search) ignore being cleared by a script. Clear those by hand.
+- **Job watch sources.** Only companies on the six platforms above and the four feeds are covered, and only while Firefox is running. "Apply" opens the review by itself when the link leads to the form; some companies' links lead to a description page with their own Apply button first.
 - **English labels only.** Matching is pattern-based and English-only. Adding patterns in other languages to `extension/rules.js` works.
 - **Good next feature:** draft answers to new questions with an AI model, using your saved answers and the job description as context. This needs an API key and a small settings field for it.
 

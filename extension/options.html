@@ -17,6 +17,7 @@
       <a href="#profile" data-page="profile"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M3.8 16.5c.9-3 3.3-4.6 6.2-4.6s5.3 1.6 6.2 4.6"/></svg>Profile</a>
       <a href="#answers" data-page="answers"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4.5h12v8.5H9l-3.5 3v-3H4z"/></svg>Saved answers</a>
       <a href="#resume" data-page="resume"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 2.5h6l3 3v12h-9z"/><path d="M11.5 2.5v3h3M8 10h4.5M8 13h4.5"/></svg>Resume</a>
+      <a href="#jobs" data-page="jobs"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="M13 13l4 4"/></svg>Jobs<b class="navcount" id="navJobs" hidden></b></a>
       <a href="#applications" data-page="applications"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="5.5" width="14" height="10.5" rx="1.5"/><path d="M7.5 5.5V4h5v1.5M3 10h14"/></svg>Applications</a>
       <a href="#backup" data-page="backup"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5 7 4.5l3 3M7 4.5v8M16 12.5l-3 3-3-3M13 15.5v-8"/></svg>Backup &amp; sync</a>
       <a href="#about" data-page="about"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 9v4.5M10 6.5v.1"/></svg>About</a>
@@ -75,6 +76,7 @@
         </div>
         <div class="card">
           <div id="resumeCard"></div>
+          <div id="resumePreview" class="preview" hidden></div>
           <div class="row">
             <label class="button secondary">Upload PDF<input type="file" id="resumeFile" accept="application/pdf,.pdf" hidden></label>
           </div>
@@ -87,6 +89,55 @@
             <p class="fieldhint">Google Drive, Google Docs, Dropbox, or a direct link to a PDF. Anyone with the link must be able to view it. Firefox asks once for permission to reach that site; nothing is downloaded until you tap Download.</p>
           </div>
           <p id="resumeMsg" class="fieldhint" role="status"></p>
+        </div>
+      </section>
+
+      <section class="page wide" id="page-jobs" data-title="Jobs" hidden>
+        <div class="pagehead">
+          <div>
+            <h2>Jobs</h2>
+            <p class="hint">Apply Kit looks for new roles that match what you’re after, at companies you watch and on public job feeds, and keeps them here. Tap Apply to open the form with your details ready to review. Only public listings are downloaded. Nothing from your profile is sent; two job feeds (Remotive, Jobicy) are searched with your job titles.</p>
+          </div>
+          <div class="row">
+            <button type="button" id="jobsCheck">Check now</button>
+          </div>
+        </div>
+        <p id="jobsStatus" class="jobsstatus" role="status"></p>
+        <div id="jobsErrors"></div>
+        <div class="filters" id="jobsFilters" role="group" aria-label="Filter jobs"></div>
+        <input type="search" id="jobsSearch" placeholder="Search title, company or place" aria-label="Search jobs">
+        <div id="jobsList"></div>
+
+        <div class="cols">
+          <div class="card">
+            <h3>What to look for</h3>
+            <p class="hint">Separate with commas. A job is listed when its title has any of your titles and its location has any of your places.</p>
+            <div class="stack">
+              <div class="field"><label for="jobTitles">Job titles</label><input id="jobTitles" placeholder="e.g. software engineer, backend, SDE" autocomplete="off"></div>
+              <div class="field"><label for="jobPlaces">Places</label><input id="jobPlaces" placeholder="e.g. Bengaluru, India, remote" autocomplete="off">
+                <p class="fieldhint">“remote” finds roles open to anyone, anywhere. For remote roles limited to a country, add the country. Leave blank for any place.</p></div>
+              <div class="field"><label for="jobSkip">Skip titles containing</label><input id="jobSkip" placeholder="e.g. intern, manager, staff" autocomplete="off"></div>
+            </div>
+            <h4>Job feeds</h4>
+            <p class="hint">Public listings from many companies, searched with your job titles.</p>
+            <div id="jobFeeds" class="feeds"></div>
+            <div class="switchrow">
+              <label class="check"><input type="checkbox" id="jobsOn"> Check for new jobs in the background</label>
+              <label class="every">every <select id="jobsHours" aria-label="How often to check"><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">day</option></select></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Companies to watch</h3>
+            <p class="hint">Type a name or paste a link to a company’s job listings. Works for companies that hire through Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Recruitee.</p>
+            <form class="row addrow" id="companyForm">
+              <input id="companyInput" placeholder="e.g. Stripe, or https://jobs.lever.co/…" autocomplete="off" aria-label="Company name or careers link">
+              <button type="submit" id="companyAdd">Add</button>
+            </form>
+            <p id="companyMsg" class="fieldhint" role="status"></p>
+            <div id="companyList" class="companies"></div>
+            <button type="button" class="secondary" id="companyFromApps" hidden></button>
+          </div>
         </div>
       </section>
 
@@ -159,6 +210,13 @@
           </div>
         </div>
         <div class="card">
+          <h3>Corner button</h3>
+          <p class="hint">A small Apply Kit button in the corner of the page: tap it to review and fill, copy a detail, or see new jobs. Kept on this device.</p>
+          <div class="field narrow"><label for="hubMode">Show it</label>
+            <select id="hubMode"><option value="jobs">On job and application pages</option><option value="all">On every page</option><option value="off">Never</option></select></div>
+          <div id="hubOff"></div>
+        </div>
+        <div class="card">
           <h3>Updates</h3>
           <p class="hint">You’re on version <span id="version"></span>. Firefox installs new versions by itself. This only checks whether one is out, and only when you tap it.</p>
           <button type="button" id="checkUpdate" class="secondary">Check for updates</button>
@@ -174,6 +232,7 @@
   <script src="rules.js"></script>
   <script src="storage.js"></script>
   <script src="xlsx.js"></script>
+  <script src="jobs.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

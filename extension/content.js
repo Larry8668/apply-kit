@@ -12,9 +12,16 @@
   let forced = false;
   let filling = false;
   let jobCache = { url: "", val: false };
+  // The corner button: where it shows, sites you've hidden it on, and how many new jobs wait.
+  let prefs = { hub: "jobs", hubOff: [], jobsNew: 0 };
+  const isTop = window === window.top;
 
   async function reload() {
-    try { data = await AK.load(); } catch (e) { console.warn("[Apply Kit]", e); }
+    try {
+      data = await AK.load();
+      const s = await browser.storage.local.get(["hub", "hubOff", "jobsNew"]);
+      prefs = { hub: s.hub || "jobs", hubOff: Array.isArray(s.hubOff) ? s.hubOff : [], jobsNew: s.jobsNew || 0 };
+    } catch (e) { console.warn("[Apply Kit]", e); }
   }
 
   // ---------- Reading the page ----------
@@ -585,6 +592,7 @@
     lastFill = done;
     refreshFab();
     if (done.length) {
+      browser.runtime.sendMessage({ cmd: "filled" }).catch(() => {});
       AK.logApplication({ ...describeApplication(), fields: done.length, fieldNames: done.map(it => it.field) })
         .catch(e => console.warn("[Apply Kit]", e));
     }
@@ -767,10 +775,28 @@
     .foot:first-child { border-top: 0; margin-top: 0; }
     .act { background: none; border: 1px solid #D5DBE1; border-radius: 999px; padding: 6px 12px; font-size: 13px; color: #17212B; cursor: pointer; min-height: 32px; }
     .act.main { background: #17212B; border-color: #17212B; color: #fff; }
-    .fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 8px;
+    .dock { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 8px; }
+    .fab { display: flex; align-items: center; gap: 8px;
       background: #17212B; color: #fff; border: 0; border-radius: 999px; padding: 0 18px; min-height: 46px;
       font-size: 15px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px rgba(23,33,43,.28); }
-    .fab:focus-visible, .act:focus-visible { outline: 3px solid #F2B705; outline-offset: 2px; }
+    .hub { position: relative; width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: #17212B; color: #F3F5F7;
+      display: grid; place-items: center; cursor: pointer; box-shadow: 0 6px 20px rgba(23,33,43,.28); padding: 0; transition: transform .12s; }
+    .hub:hover { transform: scale(1.06); }
+    .hub svg { width: 22px; height: 22px; stroke-width: 2.2; }
+    .hub .mid { stroke: #F2B705; }
+    .hub .pip { position: absolute; top: -1px; right: -1px; width: 13px; height: 13px; border-radius: 50%; background: #F2B705; border: 2px solid #17212B; }
+    .hub:not(.has) .pip { display: none; }
+    .fab:focus-visible, .hub:focus-visible, .act:focus-visible { outline: 3px solid #F2B705; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .hub { transition: none; } }
+    .go { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 12px; background: none;
+      color: inherit; text-align: left; cursor: pointer; font-size: 14px; }
+    .go:hover { background: #F3F5F7; }
+    .go:focus-visible { outline: 3px solid #F2B705; outline-offset: -2px; }
+    .ico { width: 36px; height: 36px; border-radius: 10px; background: #EEF1F4; display: grid; place-items: center; flex: none; color: #3B4752; }
+    .go.main .ico { background: #F2B705; color: #17212B; }
+    .go .name { font-size: 14.5px; }
+    .list .find { width: calc(100% - 4px); margin: 6px 2px 6px; }
+    .pick .tick.plain { background: none; color: #5B6875; margin-left: auto; align-self: center; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: #F2B705; }
     .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px));
       max-width: calc(100vw - 32px); background: #17212B; color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
@@ -859,6 +885,10 @@
       .more { color: #E6EBEF; border-color: #2C3640; }
       .find { background: #11161B; border-color: #3A4652; }
       .find:focus { border-color: #E6EBEF; }
+      .hub { border-color: #3A4652; }
+      .go:hover { background: #232C35; }
+      .ico { background: #2C3640; color: #C9D2DA; }
+      .pick .tick.plain { color: #9AA6B2; }
       .act.main { background: #F2B705; border-color: #F2B705; color: #17212B; }
     }`;
 
@@ -877,10 +907,19 @@
     const host = document.createElement("div");
     host.style.cssText = "all:initial;position:absolute;top:0;left:0;width:0;height:0;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
-    root.innerHTML = `<style>${CSS}</style><div class="chip" hidden></div><button class="fab" type="button" hidden></button><div class="toast" role="status" hidden></div><div class="panel" role="dialog" aria-label="Apply Kit" tabindex="-1" hidden></div>`;
+    root.innerHTML = `<style>${CSS}</style><div class="chip" hidden></div><div class="dock"><button class="fab" type="button" hidden></button><button class="hub" type="button" aria-label="Apply Kit" hidden></button></div><div class="toast" role="status" hidden></div><div class="panel" role="dialog" aria-label="Apply Kit" tabindex="-1" hidden></div>`;
     document.documentElement.appendChild(host);
-    ui = { root, host, chip: root.querySelector(".chip"), fab: root.querySelector(".fab"), toast: root.querySelector(".toast"), panel: root.querySelector(".panel") };
+    ui = { root, host, chip: root.querySelector(".chip"), fab: root.querySelector(".fab"), hub: root.querySelector(".hub"),
+      toast: root.querySelector(".toast"), panel: root.querySelector(".panel") };
     ui.fab.addEventListener("click", () => openReview());
+    // The Apply Kit mark: three lines of a form, the middle one highlighted.
+    const mark = icon("M3.5 4.5h9M3.5 11.5h5.5");
+    const mid = mark.firstChild.cloneNode();
+    mid.setAttribute("d", "M3.5 8h9");
+    mid.setAttribute("class", "mid");
+    mark.append(mid);
+    ui.hub.append(mark, make("span", "pip"));
+    ui.hub.addEventListener("click", () => openHome());
     ui.panel.addEventListener("keydown", e => { if (e.key === "Escape") closePanel(); });
     // Keep focus in the form field, except when you tap the search box.
     ui.chip.addEventListener("mousedown", e => { if (!e.target.classList.contains("find")) e.preventDefault(); });
@@ -1056,6 +1095,10 @@
     check: "M3.5 8.5l3 3 6-7",
     close: "M4 4l8 8M12 4l-8 8",
     locate: "M8 1.5v2.5M8 12v2.5M1.5 8H4M12 8h2.5M8 5a3 3 0 1 1 0 6a3 3 0 1 1 0-6",
+    search: "M7 2.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9M10.4 10.4l3.6 3.6",
+    eye: "M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8s-2.5 4.5-6.5 4.5S1.5 8 1.5 8zM8 6.2a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 1 1 0-3.6",
+    rows: "M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.1M2.5 8h.1M2.5 12h.1",
+    sliders: "M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6M10 3v3M6 10v3",
     warn: "M8 2.2l6.3 11.3H1.7zM8 6.6v3.2M8 11.7v.1",
     copy: "M5.5 5.5V3.2c0-.4.3-.7.7-.7h6.6c.4 0 .7.3.7.7v6.6c0 .4-.3.7-.7.7h-2.3M3.2 5.5h6.6c.4 0 .7.3.7.7v6.6c0 .4-.3.7-.7.7H3.2c-.4 0-.7-.3-.7-.7V6.2c0-.4.3-.7.7-.7z",
     chevron: "M4 6.5l4 4 4-4"
@@ -1119,10 +1162,11 @@
   }
 
   function showPanel(...parts) {
-    const { panel, fab } = getUI();
+    const { panel, fab, hub } = getUI();
     panel.replaceChildren(...parts);
     panel.hidden = false;
     fab.hidden = true;
+    hub.hidden = true;
     hideChip();
     panel.focus({ preventScroll: true });
   }
@@ -1182,6 +1226,113 @@
       make("div", "bar", undo, button("btn main", "Done", closePanel)));
   }
 
+  // ---------- Corner button menu ----------
+  // What the round button in the corner opens: the things you'd otherwise dig through the
+  // browser's menus for, which matters most on a phone.
+  function openHome() {
+    const items = scan();
+    const seen = items.filter(it => !it.hidden).length;
+    const go = (d, title, sub, onClick, main) => {
+      const b = button("go" + (main ? " main" : ""), "", onClick);
+      b.append(make("span", "ico", icon(d)), make("span", "text", make("span", "name", title), make("span", "asks", sub)));
+      return b;
+    };
+    const open = page => () => {
+      closePanel();
+      browser.runtime.sendMessage({ cmd: "open", page }).catch(() => toast("Couldn’t open it. Use the Apply Kit toolbar menu instead."));
+    };
+    const board = boardOf(location.href);
+    const watched = (data.watch && Array.isArray(data.watch.companies) ? data.watch.companies : []);
+    const company = board && (describeApplication().company || board.slug);
+    showPanel(
+      head("Apply Kit", location.hostname.replace(/^www\./, "") || "This page"),
+      make("div", "list",
+        go(PATH.check, items.length ? `Review ${plural(items.length, "field")}` : "Fill this page",
+          !items.length ? "Nothing to fill here right now" : seen < items.length ? `${seen} ready, ${items.length - seen} hidden on the page` : "See every value before anything is filled",
+          () => { forced = true; openReview(); }, items.length > 0),
+        go(PATH.copy, "Copy a detail", "Search your profile and saved answers", openDetails),
+        go(PATH.search, prefs.jobsNew ? plural(prefs.jobsNew, "new job") : "Jobs",
+          prefs.jobsNew ? "Matching roles found since you last looked" : "Roles that match what you’re looking for", open("jobs")),
+        board && !watched.some(c => c.ats === board.ats && c.slug === board.slug)
+          ? go(PATH.eye, `Watch ${company}`, "Get its new roles in your Jobs list", () => watchHere(board, company)) : null,
+        go(PATH.rows, "My applications", "Forms you’ve filled, with status and notes", open("applications")),
+        go(PATH.sliders, "Settings", "Profile, saved answers and resume", open("profile"))),
+      make("div", "bar", button("btn", "Hide on this site", hideHere), button("btn main", "Close", closePanel)));
+  }
+
+  // Everything you've saved, to copy by hand into fields Apply Kit can't fill itself.
+  function openDetails() {
+    const everything = allDetails(data);
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "find";
+    search.placeholder = "Search my details";
+    search.setAttribute("aria-label", "Search my details");
+    const rows = make("div", "");
+    const draw = () => {
+      const q = normalize(search.value);
+      const shown = everything.filter(d => !q || normalize(`${d.name} ${d.value}`).includes(q));
+      rows.replaceChildren(...shown.map(d => {
+        const tick = make("span", "tick plain", icon(PATH.copy));
+        const pick = button("pick", "", async () => {
+          const ok = await copyText(d.value);
+          toast(ok ? `Copied ${d.name}.` : "Couldn’t copy on this page.");
+          if (ok) { tick.replaceChildren(icon(PATH.check)); setTimeout(() => tick.replaceChildren(icon(PATH.copy)), 1500); }
+        });
+        pick.append(make("span", "text", make("span", "name", d.name), make("span", "valtext", d.value)), tick);
+        return make("div", "row", pick);
+      }));
+      if (!shown.length) rows.append(make("p", "none", everything.length ? "Nothing matches." : "Your profile is empty. Add your details in Settings."));
+    };
+    search.addEventListener("input", draw);
+    draw();
+    showPanel(head("Copy a detail", "Tap one to copy it, then paste it where it goes."),
+      make("div", "list", search, rows),
+      make("div", "bar", button("btn", "Back", openHome), button("btn main", "Done", closePanel)));
+  }
+
+  // The same limit as JOBS.MAX_COMPANIES; jobs.js isn't loaded into pages.
+  const MAX_WATCHED = 80;
+  async function watchHere(board, name) {
+    closePanel();
+    try {
+      const { watch } = await browser.storage.sync.get("watch");
+      const w = watch && typeof watch === "object" ? watch : {};
+      const companies = Array.isArray(w.companies) ? w.companies : [];
+      if (companies.some(c => c && c.ats === board.ats && c.slug === board.slug)) return toast(`You’re already watching ${name}.`);
+      if (companies.length >= MAX_WATCHED) return toast(`You’re watching ${MAX_WATCHED} companies, which is the most it can hold. Remove one under Jobs first.`);
+      await browser.storage.sync.set({ watch: { ...w, on: true, companies: [...companies, { ats: board.ats, slug: board.slug, name }] } });
+      browser.runtime.sendMessage({ cmd: "jobsCheck" }).catch(() => {});
+      toast(`Watching ${name}. Its matching roles will show up under Jobs.`);
+    } catch (e) {
+      toast("Couldn’t add it: " + e.message);
+    }
+  }
+
+  async function hideHere() {
+    closePanel();
+    prefs.hubOff = [...new Set([...prefs.hubOff, location.hostname])];
+    await browser.storage.local.set({ hubOff: prefs.hubOff }).catch(() => {});
+    refreshFab();
+    toast("Hidden on this site. Bring it back in Settings, under About.");
+  }
+
+  // A form opened from the Jobs list opens its review by itself, once its fields are there.
+  async function autoReview() {
+    const queued = await browser.runtime.sendMessage({ cmd: "queued?" }).catch(() => false);
+    if (!queued || frameInfo().foreign) return;
+    forced = true;
+    // Give the page's own scripts a moment to finish drawing the form.
+    if (document.readyState !== "complete") await new Promise(r => window.addEventListener("load", r, { once: true }));
+    await sleep(600);
+    for (let i = 0; i < 24; i++) {
+      if (ui && !ui.panel.hidden) return;
+      if (scan().filter(it => !it.hidden).length >= 2) { openReview(); return; }
+      await sleep(500);
+    }
+    refreshFab();
+  }
+
   // ---------- Wiring ----------
   function looksLikeJobPage() {
     if (jobCache.url === location.href) return jobCache.val;
@@ -1194,15 +1345,27 @@
   }
   const active = () => forced || looksLikeJobPage();
 
+  // The round corner button shows on the main page (not inside embedded frames), where
+  // you've asked for it: application pages by default.
+  const hubWanted = () => isTop && prefs.hub !== "off" && !prefs.hubOff.includes(location.hostname) && (prefs.hub === "all" || active());
+
   function refreshFab() {
-    if (!active() || (ui && !ui.panel.hidden)) { if (ui) ui.fab.hidden = true; return; }
-    const pending = scan().filter(it => !it.hidden).length;
-    if (pending < 2) { if (ui) ui.fab.hidden = true; return; }
-    const { fab } = getUI();
-    const dot = document.createElement("span");
-    dot.className = "dot";
-    fab.replaceChildren(dot, `Review ${pending} fields`);
-    fab.hidden = false;
+    // Put our box back if the site's scripts removed it while a panel was open.
+    if (ui && !ui.host.isConnected) getUI();
+    const open = ui && !ui.panel.hidden;
+    const hub = !open && hubWanted();
+    const pending = !open && active() ? scan().filter(it => !it.hidden).length : 0;
+    if (!hub && pending < 2) { if (ui) { ui.fab.hidden = true; ui.hub.hidden = true; } return; }
+    const u = getUI();
+    if (pending >= 2) {
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      u.fab.replaceChildren(dot, `Review ${pending} fields`);
+    }
+    u.fab.hidden = pending < 2;
+    u.hub.hidden = !hub;
+    u.hub.classList.toggle("has", prefs.jobsNew > 0);
+    u.hub.title = prefs.jobsNew ? `Apply Kit · ${plural(prefs.jobsNew, "new job")}` : "Apply Kit";
   }
 
   function debounce(fn, ms) {
@@ -1241,7 +1404,7 @@
   new MutationObserver(refreshSoon).observe(document.documentElement, { childList: true, subtree: true });
 
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "sync" || (area === "local" && changes.resumeInfo)) reload().then(refreshFab);
+    if (area === "sync" || (area === "local" && (changes.resumeInfo || changes.hub || changes.hubOff || changes.jobsNew))) reload().then(refreshFab);
   });
 
   // The toolbar menu asks every frame what it found, shows one combined review, then
@@ -1264,5 +1427,5 @@
     }
   });
 
-  reload().then(() => setTimeout(refreshFab, 400));
+  reload().then(() => { setTimeout(refreshFab, 400); autoReview(); });
 })();

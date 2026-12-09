@@ -101,9 +101,18 @@ document.getElementById("copy").addEventListener("click", async () => {
   search.focus();
 });
 
-document.getElementById("apps").addEventListener("click", async () => {
-  await browser.tabs.create({ url: browser.runtime.getURL("options.html#applications") });
-  window.close();
+for (const [id, page] of [["apps", "applications"], ["jobs", "jobs"]]) {
+  document.getElementById(id).addEventListener("click", async () => {
+    await browser.tabs.create({ url: browser.runtime.getURL("options.html#" + page) });
+    window.close();
+  });
+}
+browser.storage.local.get("jobsNew").then(({ jobsNew = 0 }) => {
+  if (!jobsNew) return;
+  const count = document.getElementById("jobsNew");
+  count.textContent = jobsNew > 99 ? "99+" : String(jobsNew);
+  count.hidden = false;
+  document.getElementById("jobsSub").textContent = "New matching roles since you last looked";
 });
 
 function fieldRow(frameId, it, picked, onToggle) {

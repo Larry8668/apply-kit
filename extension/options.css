@@ -274,3 +274,73 @@ select:disabled, input:disabled { opacity: .5; }
 @media (prefers-reduced-motion: no-preference) {
   input, textarea { transition: box-shadow 120ms ease; }
 }
+
+/* ---------- Jobs ---------- */
+.navcount { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--mark); color: #17212B; font-size: 0.75rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.jobsstatus { margin: -6px 0 14px; font-size: 0.875rem; color: var(--muted); }
+.jobsstatus:empty { display: none; }
+.filters .text { margin-left: auto; }
+.jobs { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.job { display: flex; align-items: center; gap: 12px 20px; padding: 14px 18px; border-left: 3px solid transparent; }
+.job + .job { border-top: 1px solid var(--line); }
+.job.isnew { border-left-color: var(--mark); }
+.job:hover { background: var(--paper); }
+.jobmain { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.jobtop { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.jobtitle { min-width: 0; font-weight: 650; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jobtitle:hover { text-decoration: underline; text-decoration-color: var(--mark); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.jobmeta { color: var(--muted); font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.state { flex: none; padding: 1px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 650; background: var(--s-filled); color: var(--s-filled-ink); }
+.state.new { background: var(--mark-soft); color: var(--s-interview-ink); }
+.state.saved { background: var(--s-applied); color: var(--s-applied-ink); }
+.state.filled { background: var(--s-offer); color: var(--s-offer-ink); }
+.state.closed { background: var(--s-withdrawn); color: var(--s-withdrawn-ink); }
+.jobacts { flex: none; display: flex; align-items: center; gap: 6px; }
+.jobacts .text { padding: 0 8px; }
+button.small { min-height: 36px; padding: 0 18px; }
+.showmore { display: block; width: 100%; min-height: 48px; border-top: 1px solid var(--line); border-radius: 0; }
+#jobsList { margin-bottom: 24px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
+.cols .card { margin: 0; }
+.stack { display: grid; gap: 14px; }
+h4 { margin: 20px 0 2px; font-size: 0.9375rem; font-weight: 650; }
+h4 + .hint { margin-bottom: 10px; font-size: 0.875rem; }
+.feeds { display: grid; gap: 8px; }
+.check.feed { margin: 0; align-items: flex-start; color: var(--ink); }
+.check.feed input { margin-top: 3px; flex: none; }
+.check.feed span { display: grid; }
+.check.feed strong { font-weight: 600; }
+.switchrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.switchrow .check { margin: 0; color: var(--ink); }
+.every { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.9375rem; }
+.every select { width: auto; min-height: 38px; padding: 4px 8px; }
+.addrow { flex-wrap: nowrap; }
+.addrow input { flex: 1; min-width: 0; }
+#companyMsg { margin: 8px 0 0; }
+#companyMsg.error { color: var(--danger); }
+#companyMsg:empty { display: none; }
+.companies { margin: 14px 0 12px; }
+.companies .empty { margin: 0; }
+.company { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.company:first-child { border-top: 0; }
+.company .what { flex: 1; min-width: 0; display: grid; }
+.company .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 860px) {
+  .job { flex-wrap: wrap; padding: 12px 14px; }
+  .jobmain { flex-basis: 100%; }
+  .jobtitle, .jobmeta { white-space: normal; }
+  .jobacts { width: 100%; justify-content: flex-end; }
+  .filters .text { margin-left: 0; }
+}
+
+/* ---------- Resume preview ---------- */
+.preview { margin-bottom: 16px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.previewhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.previewhead > div { display: grid; min-width: 0; flex: 1 1 220px; }
+.previewhead .button { min-height: 36px; padding: 0 14px; text-decoration: none; }
+.pdfview { display: block; width: 100%; height: min(72vh, 820px); border: 0; background: var(--soft); }
+
+/* ---------- Corner button setting ---------- */
+.field.narrow { max-width: 340px; }
+#hubOff { margin-top: 14px; }
+#hubOff .tag { min-height: 30px; cursor: pointer; font-weight: 500; }
