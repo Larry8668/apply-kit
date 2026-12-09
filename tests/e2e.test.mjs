@@ -260,6 +260,44 @@ test("the page itself can't reach the panel, the extension's code, or profile va
   }
 });
 
+test("the corner button opens a menu, and can be hidden on a site", async () => {
+  const driver = await startFirefox(buildCopy({ openShadow: true }));
+  const ROOT_OF = `const root = [...document.documentElement.children].find(n => n.shadowRoot && n.shadowRoot.querySelector(".hub")).shadowRoot;`;
+  const hubShown = () => driver.executeScript(`
+    const host = [...document.documentElement.children].find(n => n.shadowRoot && n.shadowRoot.querySelector(".hub"));
+    return !!host && !host.shadowRoot.querySelector(".hub").hidden;`);
+  try {
+    await driver.get(`${base}/careers/engineer/apply`);
+    await driver.wait(hubShown, 10000, "Corner button never appeared");
+    await driver.executeScript(clickInPanel(".hub"));
+    const menu = await driver.wait(async () => driver.executeScript(ROOT_OF + `
+      const panel = root.querySelector(".panel");
+      return panel.hidden ? null : { title: panel.querySelector(".title").textContent, items: [...panel.querySelectorAll(".go .name")].map(n => n.textContent) };`), 5000, "Menu never opened");
+    assert.equal(menu.title, "Apply Kit");
+    // 7 fields: the 6 shown ones plus LinkedIn; hidden ones are counted but said to be hidden.
+    assert.match(menu.items[0], /^Review \d+ fields$/);
+    assert.deepEqual(menu.items.slice(1), ["Copy a detail", "Jobs", "My applications", "Settings"]);
+
+    // "Review" in the menu opens the same review the pill does.
+    await driver.executeScript(clickInPanel(".go.main"));
+    const panel = await driver.wait(async () => driver.executeScript(READ_PANEL), 5000);
+    assert.equal(panel.title, "Review before filling");
+    await driver.executeScript(clickInPanel(".bar .btn:not(.main)"));
+
+    await driver.executeScript(clickInPanel(".hub"));
+    await driver.wait(async () => driver.executeScript(ROOT_OF + `return !root.querySelector(".panel").hidden`), 5000);
+    await driver.executeScript(clickInPanel(".bar .btn:not(.main)")); // Hide on this site
+    await driver.wait(async () => !(await hubShown()), 5000, "Corner button should hide");
+    await driver.navigate().refresh();
+    await driver.wait(async () => driver.executeScript(`
+      const host = [...document.documentElement.children].find(n => n.shadowRoot && n.shadowRoot.querySelector(".fab"));
+      return !!host && !host.shadowRoot.querySelector(".fab").hidden;`), 10000, "Review button should still appear");
+    assert.equal(await hubShown(), false, "the corner button stays hidden on this site after a reload");
+  } finally {
+    await driver.quit();
+  }
+});
+
 // With "Current company" left blank in the profile, the form's "Current company" gets job 1's.
 for (const [name, currentCompany, expected] of [
   ["work history and education fill their own sections, in order, without touching the home address", PROFILE.currentCompany, PROFILE.currentCompany],

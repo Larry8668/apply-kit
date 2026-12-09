@@ -13,7 +13,7 @@ var AK = (() => {
       .sort((x, y) => y.t - x.t);
     const { resumeInfo } = await local.get("resumeInfo");
     return { profile: all.profile || {}, custom: all.custom || [], work: all.work || [], edu: all.edu || [], answers,
-      resume: all.resume || null, resumeHere: resumeInfo || null };
+      resume: all.resume || null, resumeHere: resumeInfo || null, watch: all.watch || null };
   }
 
   const saveProfile = p => area.set({ profile: p });
@@ -28,9 +28,11 @@ var AK = (() => {
   const PER_ITEM = 8192, TOTAL = 102400, MAX_ITEMS = 512;
   const sizeOf = (k, v) => new TextEncoder().encode(k + JSON.stringify(v)).length;
 
-  async function replaceAll({ profile = {}, custom = [], work = [], edu = [], answers = [] }) {
+  async function replaceAll({ profile = {}, custom = [], work = [], edu = [], answers = [], watch }) {
     const list = x => (Array.isArray(x) ? x : []);
     const items = { profile, custom: list(custom), work: list(work), edu: list(edu) };
+    // The job watchlist travels with a backup; an older backup without one leaves yours alone.
+    if (watch && typeof watch === "object") items.watch = watch;
     for (const x of Array.isArray(answers) ? answers : []) {
       items["ans:" + (x.id || newId())] = { q: String(x.q || ""), a: String(x.a || ""), t: x.t || Date.now() };
     }
@@ -38,7 +40,7 @@ var AK = (() => {
     let total = 0;
     for (const [k, v] of Object.entries(items)) {
       const size = sizeOf(k, v);
-      if (size > PER_ITEM) throw new Error(k.startsWith("ans:") ? `The saved answer “${items[k].q.slice(0, 40)}” is too long for sync storage (8 KB per answer).` : `The ${{ custom: "extra fields", work: "work history", edu: "education" }[k] || k} section is too big for sync storage (8 KB).`);
+      if (size > PER_ITEM) throw new Error(k.startsWith("ans:") ? `The saved answer “${items[k].q.slice(0, 40)}” is too long for sync storage (8 KB per answer).` : `The ${{ custom: "extra fields", work: "work history", edu: "education", watch: "job watchlist" }[k] || k} section is too big for sync storage (8 KB).`);
       total += size;
     }
     if (total > TOTAL) throw new Error(`The backup is ${(total / 1024).toFixed(0)} KB, more than the 100 KB sync storage holds.`);
@@ -46,6 +48,7 @@ var AK = (() => {
 
     const before = await area.get(null);
     if (before.resume) items.resume = before.resume;
+    if (before.watch && !items.watch) items.watch = before.watch;
     await area.clear();
     try {
       await area.set(items);

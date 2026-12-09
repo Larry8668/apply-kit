@@ -13,13 +13,27 @@
     "gecko_android": { "strict_min_version": "120.0" }
   },
   "icons": { "48": "icon.svg", "96": "icon.svg" },
-  "permissions": ["storage"],
+  "permissions": [
+    "storage",
+    "alarms",
+    "https://boards-api.greenhouse.io/*",
+    "https://api.lever.co/*",
+    "https://api.ashbyhq.com/*",
+    "https://apply.workable.com/*",
+    "https://api.smartrecruiters.com/*",
+    "https://*.recruitee.com/*",
+    "https://remoteok.com/*",
+    "https://remotive.com/*",
+    "https://jobicy.com/*",
+    "https://www.arbeitnow.com/*"
+  ],
   "optional_permissions": ["https://*/*"],
   "browser_action": {
     "default_icon": "icon.svg",
     "default_title": "Apply Kit",
     "default_popup": "popup.html"
   },
+  "background": { "scripts": ["rules.js", "storage.js", "jobs.js", "background.js"], "persistent": false },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "content_scripts": [
     {

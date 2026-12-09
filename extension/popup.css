@@ -20,10 +20,19 @@ body { margin: 0; width: 360px; max-width: 100%; background: var(--bg); color: v
 button { font: inherit; color: inherit; }
 svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.start { padding: 14px; }
+.start { padding: 14px 12px 12px; }
 .start .btn { display: block; width: 100%; margin-bottom: 8px; }
-.start .pair { display: flex; gap: 8px; }
-.start .pair .btn { flex: 1; padding: 0 10px; font-size: 14px; }
+.brand { display: flex; align-items: center; gap: 8px; margin: 0 4px 12px; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+.brand img { border-radius: 5px; }
+.menu { display: grid; gap: 2px; margin-top: 4px; }
+.go { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 8px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; }
+.go:hover { background: var(--hover); }
+.go:focus-visible { outline: 3px solid var(--mark); outline-offset: -2px; }
+.go .ico { width: 36px; height: 36px; border-radius: 10px; background: var(--hover); color: var(--soft); display: grid; place-items: center; flex: none; }
+.go:hover .ico { background: var(--line); }
+.go .name { font-size: 14.5px; }
+.count { margin-left: auto; min-width: 24px; padding: 2px 8px; border-radius: 999px; background: var(--mark); color: #17212B; font-size: 12px; font-weight: 700; text-align: center; }
+[hidden] { display: none !important; }
 .msg { margin: 6px 2px 0; color: var(--muted); font-size: 13px; }
 .msg:empty { display: none; }
 .ver { margin: 10px 2px 0; color: var(--muted); font-size: 12px; text-align: center; }

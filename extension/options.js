@@ -211,7 +211,7 @@ function renderAnswers() {
 }
 
 // ---------- Resume ----------
-const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n, word, many = word + "s") => `${n} ${n === 1 ? word : many}`;
 const kb = n => Math.max(1, Math.round(n / 1024)) + " KB";
 const when = t => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
@@ -311,8 +311,36 @@ function renderResume() {
       h("div", { class: "what" }, h("span", { class: "name" }, here.name), h("span", { class: "meta" }, `${kb(here.size)} · ${via} ${when(here.t)}`)),
       actions));
   }
+  if (!$("#page-resume").hidden) renderPreview();
   const link = (here && here.link) || (synced && synced.link) || "";
   if (link && !$("#resumeLink").value) $("#resumeLink").value = link;
+}
+
+// Shows the PDF that will actually be attached: the copy on this device, which for a
+// link is whatever was last downloaded from it.
+let preview = { url: "", t: 0 };
+async function renderPreview() {
+  const box = $("#resumePreview");
+  const here = state.resumeHere;
+  if (!here) {
+    if (preview.url) URL.revokeObjectURL(preview.url);
+    preview = { url: "", t: 0 };
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  if (preview.t === here.t && preview.url) return;
+  const file = await AK.loadResumeFile().catch(() => null);
+  if (!file) return;
+  if (preview.url) URL.revokeObjectURL(preview.url);
+  preview = { url: URL.createObjectURL(file), t: here.t };
+  box.replaceChildren(
+    h("div", { class: "previewhead" },
+      h("div", {}, h("strong", {}, "Preview"),
+        h("span", { class: "meta" }, here.link ? `The copy downloaded ${when(here.t)}. Tap Refresh above if you’ve changed the file since.` : "This is the file that gets attached.")),
+      h("a", { class: "button secondary", href: preview.url, target: "_blank", rel: "noopener" }, "Open full size")),
+    h("iframe", { class: "pdfview", src: preview.url + "#pagemode=none&zoom=page-width", title: "Resume preview" }));
+  box.hidden = false;
 }
 
 $("#resumeFetch").addEventListener("click", () => fetchResume($("#resumeLink").value.trim()));
@@ -347,6 +375,7 @@ async function loadAndRender() {
   renderAnswers();
   renderResume();
   await loadApps();
+  await loadJobs();
   updateUsage();
 }
 
@@ -368,7 +397,8 @@ $("#ansSearch").addEventListener("input", renderAnswers);
 
 // What a backup file or transfer code holds. The resume isn't included: it's too big
 // for a code, and each device keeps its own copy.
-const backupData = () => ({ version: 1, profile: state.profile, custom: state.custom, work: state.work, edu: state.edu, answers: state.answers });
+const backupData = () => ({ version: 1, profile: state.profile, custom: state.custom, work: state.work, edu: state.edu, answers: state.answers,
+  ...(state.watch ? { watch: state.watch } : {}) });
 
 async function importBackup(parsed, what) {
   if (!parsed || typeof parsed.profile !== "object") throw new Error(`That ${what} isn’t from Apply Kit.`);
@@ -548,6 +578,234 @@ $("#appsCopy").addEventListener("click", async () => {
   }
 });
 
+// ---------- Jobs ----------
+// What to look for and which companies to watch sync with your profile (and travel in a
+// backup). The jobs found are kept on this device.
+let watch = { ...JOBS.DEFAULTS }, jobs = [], jobsMeta = {};
+let jobsFilter = "New", jobsShown = 60, jobsChecking = false, jobsStale = false;
+const JOB_FILTERS = { New: j => j.state === "new", Saved: j => j.state === "saved", Opened: j => j.state === "opened" || j.state === "filled",
+  All: j => j.state !== "hidden", Hidden: j => j.state === "hidden" };
+
+function ago(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return plural(m, "minute") + " ago";
+  if (m < 60 * 36) return plural(Math.round(m / 60), "hour") + " ago";
+  return plural(Math.round(m / 1440), "day") + " ago";
+}
+
+async function loadJobs() {
+  [watch, jobs, jobsMeta] = await Promise.all([JOBS.loadCfg(), JOBS.loadJobs(), JOBS.loadMeta()]);
+  renderWatch();
+  renderJobs();
+}
+
+const saveWatch = () => { state.watch = watch; later("watch", () => JOBS.saveCfg(watch)); };
+const feedsOn = () => Object.keys(JOBS.FEEDS).filter(k => watch.feeds[k]);
+const watchReady = () => watch.companies.length > 0 || (JOBS.filters(watch).titles.length > 0 && feedsOn().length > 0);
+
+function renderWatch() {
+  for (const [id, key] of [["#jobTitles", "titles"], ["#jobPlaces", "places"], ["#jobSkip", "skip"]]) {
+    if (document.activeElement !== $(id)) $(id).value = watch[key] || "";
+  }
+  $("#jobsOn").checked = !!watch.on;
+  $("#jobsHours").value = String(watch.hours || 6);
+  $("#jobFeeds").replaceChildren(...Object.entries(JOBS.FEEDS).map(([key, feed]) => h("label", { class: "check feed" },
+    h("input", { type: "checkbox", checked: !!watch.feeds[key], onchange: e => { watch.feeds[key] = e.target.checked; jobsStale = true; saveWatch(); renderJobs(); } }),
+    h("span", {}, h("strong", {}, feed.name), h("span", { class: "meta" }, feed.about)))));
+
+  const listed = {};
+  for (const j of jobs) if (j.state !== "hidden") listed[j.src] = (listed[j.src] || 0) + 1;
+  const box = $("#companyList");
+  box.replaceChildren(...watch.companies.map(c => h("div", { class: "company" },
+    h("div", { class: "what" }, h("span", { class: "name" }, c.name || c.slug),
+      h("span", { class: "meta" }, `${JOBS.BOARDS[c.ats].name} · ${listed[`${c.ats}:${c.slug}`] ? plural(listed[`${c.ats}:${c.slug}`], "match", "matches") : "no matches yet"}`)),
+    h("button", { type: "button", class: "text danger", "aria-label": "Stop watching " + (c.name || c.slug), onclick: () => {
+      watch.companies = watch.companies.filter(x => x !== c);
+      jobs = jobs.filter(j => j.src !== `${c.ats}:${c.slug}` || ["saved", "opened", "filled"].includes(j.state));
+      renderWatch();
+      renderJobs();
+      run(async () => { await JOBS.saveCfg(watch); await JOBS.saveJobs(jobs); });
+    } }, "Remove"))));
+  if (!watch.companies.length) box.append(h("p", { class: "empty" }, "No companies yet."));
+
+  // Companies you've already applied to, on a platform Apply Kit can read.
+  const have = new Set(watch.companies.map(c => `${c.ats}:${c.slug}`));
+  const fromApps = new Map();
+  for (const a of apps) {
+    const b = boardOf(a.url);
+    if (b && !have.has(`${b.ats}:${b.slug}`)) fromApps.set(`${b.ats}:${b.slug}`, { ...b, name: a.company || b.slug });
+  }
+  const more = $("#companyFromApps");
+  more.hidden = !fromApps.size;
+  more.textContent = `Add ${plural(fromApps.size, "company", "companies")} from my applications`;
+  more.onclick = () => {
+    watch.companies = [...watch.companies, ...fromApps.values()].slice(0, JOBS.MAX_COMPANIES);
+    watch.on = true;
+    checkJobs();
+  };
+}
+
+function renderJobs() {
+  const fresh = jobs.filter(JOB_FILTERS.New).length;
+  const nav = $("#navJobs");
+  nav.hidden = !fresh;
+  nav.textContent = fresh > 99 ? "99+" : String(fresh);
+
+  const status = $("#jobsStatus");
+  const from = [watch.companies.length ? plural(watch.companies.length, "company", "companies") : "", feedsOn().length && JOBS.filters(watch).titles.length ? plural(feedsOn().length, "feed") : ""].filter(Boolean).join(" and ");
+  status.textContent = jobsChecking ? "Checking…"
+    : !watchReady() ? ""
+    : jobsStale ? "You’ve changed what to look for. Tap Check now to update the list."
+    : !jobsMeta.checked ? "Not checked yet. Tap Check now."
+    : `Checked ${ago(jobsMeta.checked)} · ${from}${watch.on ? ` · checks again every ${watch.hours >= 24 ? "day" : watch.hours + " hours"}` : " · background checks are off"}`;
+  $("#jobsErrors").replaceChildren(...(jobsMeta.errors && jobsMeta.errors.length && !jobsChecking
+    ? [h("div", { class: "notice" }, h("span", {}, "Couldn’t read " + jobsMeta.errors.map(e => `${e.label} (${e.msg.replace(/\.$/, "")})`).join(", ") + ". What was listed from there is kept."))] : []));
+  const check = $("#jobsCheck");
+  check.disabled = jobsChecking || !watchReady();
+  check.textContent = jobsChecking ? "Checking…" : "Check now";
+
+  const counts = Object.fromEntries(Object.entries(JOB_FILTERS).map(([k, f]) => [k, jobs.filter(f).length]));
+  if (!counts[jobsFilter]) jobsFilter = counts.New ? "New" : "All";
+  $("#jobsFilters").hidden = !jobs.length;
+  $("#jobsSearch").hidden = jobs.length < 8;
+  $("#jobsFilters").replaceChildren(
+    ...Object.keys(JOB_FILTERS).filter(k => counts[k] || k === "All").map(k =>
+      h("button", { type: "button", class: "chip", "aria-pressed": String(k === jobsFilter), onclick: () => { jobsFilter = k; jobsShown = 60; renderJobs(); } }, k, h("b", {}, String(counts[k])))),
+    counts.New ? h("button", { type: "button", class: "text", onclick: () => {
+      for (const j of jobs) if (j.state === "new") j.state = "seen";
+      renderJobs();
+      run(() => JOBS.saveJobs(jobs));
+    } }, "Mark all as seen") : null);
+
+  const list = $("#jobsList");
+  list.replaceChildren();
+  if (!jobs.length) {
+    list.className = "";
+    list.append(h("div", { class: "appsempty" },
+      h("strong", {}, !watchReady() ? "Tell Apply Kit what to look for" : jobsMeta.checked ? "No matching jobs right now" : "Ready to look"),
+      !watchReady() ? "Add job titles and places below, then a few companies you’d like to work at. Matching roles show up here, and new ones are added as they’re posted."
+        : jobsMeta.checked ? "Nothing open matches your titles and places. Try broader titles, more places, or more companies." : "Tap Check now to find matching roles."));
+    return;
+  }
+  const q = normalize($("#jobsSearch").value);
+  const shown = jobs.filter(JOB_FILTERS[jobsFilter]).filter(j => !q || normalize(`${j.title} ${j.company} ${j.place}`).includes(q));
+  list.className = "jobs";
+  if (!shown.length) list.append(h("p", { class: "empty", style: "padding: 18px" }, "No jobs match."));
+  for (const j of shown.slice(0, jobsShown)) list.append(jobRow(j));
+  if (shown.length > jobsShown) {
+    list.append(h("button", { type: "button", class: "text showmore", onclick: () => { jobsShown += 100; renderJobs(); } }, `Show more (${shown.length - jobsShown} left)`));
+  }
+}
+
+function jobRow(j) {
+  const set = to => () => { j.state = to; renderJobs(); renderWatch(); run(() => JOBS.saveJobs(jobs)); };
+  const tag = j.gone ? ["Listing closed", "closed"] : { new: ["New", "new"], saved: ["Saved", "saved"], opened: ["Opened", "opened"], filled: ["Filled", "filled"], hidden: ["Hidden", "closed"] }[j.state];
+  const posted = j.t ? "posted " + (Date.now() - j.t < 36 * 3600000 ? ago(j.t) : shortDay(j.t)) : "found " + shortDay(j.seen);
+  return h("div", { class: "job" + (j.state === "new" ? " isnew" : "") },
+    h("div", { class: "jobmain" },
+      h("div", { class: "jobtop" }, h("a", { class: "jobtitle", href: j.url, target: "_blank", rel: "noopener" }, j.title), tag ? h("span", { class: "state " + tag[1] }, tag[0]) : null),
+      h("span", { class: "jobmeta" }, [j.company, j.place || (j.remote ? "Remote" : ""), posted, j.feed ? "via " + j.via : ""].filter(Boolean).join(" · "))),
+    h("div", { class: "jobacts" },
+      j.state === "hidden" ? h("button", { type: "button", class: "text", onclick: set("seen") }, "Restore")
+        : [h("button", { type: "button", class: "text", onclick: set(j.state === "saved" ? "seen" : "saved") }, j.state === "saved" ? "Unsave" : "Save"),
+          h("button", { type: "button", class: "text", onclick: set("hidden") }, "Hide")],
+      j.state === "hidden" ? null : h("button", { type: "button", class: "small", onclick: () => applyTo(j) }, "Apply")));
+}
+
+// Opens the application in a new tab and remembers the tab, so the form there opens its
+// review by itself. Nothing is filled or sent until you say so on that page.
+async function applyTo(j) {
+  try {
+    const tab = await browser.tabs.create({ url: j.apply });
+    const { queued = {} } = await browser.storage.local.get("queued");
+    const now = Date.now();
+    for (const k of Object.keys(queued)) if (now - queued[k].t > 3600000) delete queued[k];
+    queued[tab.id] = { t: now, job: j.id };
+    await browser.storage.local.set({ queued });
+    if (j.state !== "filled") j.state = "opened";
+    await JOBS.saveJobs(jobs);
+    renderJobs();
+  } catch (e) {
+    setStatus("Couldn’t open it: " + e.message, true);
+  }
+}
+
+async function checkJobs() {
+  if (jobsChecking) return;
+  jobsChecking = true;
+  renderJobs();
+  try {
+    clearTimeout(timers.get("watch"));
+    timers.delete("watch");
+    state.watch = watch;
+    await JOBS.saveCfg(watch);
+    const before = new Set(jobs.map(j => j.id));
+    const r = await JOBS.check();
+    jobsStale = false;
+    await loadJobs();
+    const added = jobs.filter(j => !before.has(j.id)).length;
+    setStatus(r.skipped === "busy" ? "A check is already running. Try again in a minute."
+      : r.skipped === "off" ? "Turn on background checks, or add something to look for."
+      : added ? `Found ${plural(added, "new job")}` : "No new jobs since the last check");
+  } catch (e) {
+    setStatus("Couldn’t check: " + e.message, true);
+  } finally {
+    jobsChecking = false;
+    renderJobs();
+  }
+}
+
+$("#jobsCheck").addEventListener("click", () => { watch.on = true; checkJobs(); });
+$("#jobsSearch").addEventListener("input", renderJobs);
+for (const [id, key] of [["#jobTitles", "titles"], ["#jobPlaces", "places"], ["#jobSkip", "skip"]]) {
+  $(id).addEventListener("input", e => { watch[key] = e.target.value; jobsStale = true; saveWatch(); renderJobs(); });
+  $(id).addEventListener("keydown", e => { if (e.key === "Enter" && watchReady()) { watch.on = true; checkJobs(); } });
+}
+$("#jobsOn").addEventListener("change", e => {
+  watch.on = e.target.checked;
+  if (watch.on && watchReady()) checkJobs(); else { saveWatch(); renderJobs(); }
+});
+$("#jobsHours").addEventListener("change", e => { watch.hours = Number(e.target.value); saveWatch(); renderJobs(); });
+
+$("#companyForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const input = $("#companyInput"), msg = $("#companyMsg"), add = $("#companyAdd");
+  msg.classList.remove("error");
+  if (watch.companies.length >= JOBS.MAX_COMPANIES) { msg.textContent = `That’s the most companies Apply Kit watches (${JOBS.MAX_COMPANIES}). Remove one first.`; msg.classList.add("error"); return; }
+  msg.textContent = "Looking for its job board…";
+  add.disabled = true;
+  try {
+    const hit = await JOBS.find(input.value);
+    if (watch.companies.some(c => c.ats === hit.ats && c.slug === hit.slug)) {
+      msg.textContent = `You’re already watching ${hit.name}.`;
+    } else {
+      watch.companies = [...watch.companies, { ats: hit.ats, slug: hit.slug, name: hit.name }];
+      watch.on = true;
+      input.value = "";
+      msg.textContent = `Added ${hit.name}: ${plural(hit.count, "open role")} on ${JOBS.BOARDS[hit.ats].name}.`;
+      renderWatch();
+      await checkJobs();
+    }
+  } catch (err) {
+    msg.textContent = err.message;
+    msg.classList.add("error");
+  } finally {
+    add.disabled = false;
+  }
+});
+
+// ---------- Corner button ----------
+async function renderHub() {
+  const { hub = "jobs", hubOff = [] } = await browser.storage.local.get(["hub", "hubOff"]);
+  $("#hubMode").value = hub;
+  $("#hubOff").replaceChildren(...(hubOff.length ? [h("p", { class: "flabel" }, "Hidden on these sites"),
+    h("div", { class: "tags" }, ...hubOff.map(host => h("button", { type: "button", class: "tag", title: "Show it on " + host + " again",
+      onclick: () => run(async () => { await browser.storage.local.set({ hubOff: hubOff.filter(x => x !== host) }); await renderHub(); }) }, host + " ×")))] : []));
+}
+$("#hubMode").addEventListener("change", e => run(() => browser.storage.local.set({ hub: e.target.value })));
+renderHub();
+
 // ---------- Transfer code ----------
 // The same data as a backup file, gzipped and base64-encoded into one line of text you
 // can paste into a notes app or a chat with yourself. Not encrypted.
@@ -712,6 +970,8 @@ $("#checkUpdate").addEventListener("click", async () => {
 browser.storage.onChanged.addListener((changes, area) => {
   const editing = document.activeElement && document.activeElement.matches("input, textarea, select");
   if (area === "local" && (changes.apps || changes.appsOff) && !editing && !timers.size) loadApps();
+  if (area === "local" && (changes.jobs || changes.jobsMeta) && !editing && !timers.size && !jobsChecking) loadJobs();
+  if (area === "local" && (changes.hub || changes.hubOff)) renderHub();
   if (area !== "sync" && !(area === "local" && changes.resumeInfo)) return;
   if (!editing && !timers.size) loadAndRender();
 });
@@ -730,6 +990,7 @@ function showPage() {
   document.title = `${page.dataset.title} · Apply Kit`;
   const tab = document.querySelector(`.nav a[data-page="${page.id.slice(5)}"]`);
   if (tab) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (page.id === "page-resume") renderPreview();
 }
 window.addEventListener("hashchange", () => { showPage(); scrollTo(0, 0); });
 showPage();
