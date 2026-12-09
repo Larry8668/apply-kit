@@ -34,6 +34,10 @@ It's a personal project, built for one person's job search and shared in case it
 - **Extra fields.** For anything the profile doesn't cover, such as EEO questions or referral codes, add a name, some label keywords, and a value in settings.
 - **Toolbar menu.** "Copy a detail", "Jobs" (with a count of new ones, also shown on the toolbar button), "My applications" and "Settings" are here too. "Fill this page" works on any page, including ones not recognised as an application. It reviews every part of the page in one list, grouped by site. Forms embedded from known application platforms start ticked. Anything from an unrelated site, like an ad, is flagged "Other site" and starts unticked. "Edit profile" opens settings.
 
+<p align="center">
+  <img src="docs/screenshots/corner-menu.png" alt="The corner button's menu open on an application page: Review 6 fields, Copy a detail, 4 new jobs, My applications and Settings, with 'Hide on this site' and Close below." width="100%">
+</p>
+
 ## Install
 
 1. Download the `.xpi` file from the [latest release](https://github.com/Larry8668/apply-kit/releases/latest).
@@ -81,6 +85,11 @@ Sync storage is about 100 KB total, with 8 KB per saved answer (roughly 7,000 ch
 How it works: the profile, extra fields and saved answers live in the extension's `storage.sync` area. Each device keeps a copy inside its Firefox profile folder, so everything works offline. On desktop, when Firefox Sync runs, it uploads changes to Mozilla's sync servers and pulls down changes from your other devices. The data is encrypted on your device with a key derived from your Firefox account password before it's uploaded, so Mozilla stores it but can't read it. Apply Kit has no server of its own and sends nothing anywhere itself. If you're not signed in to Firefox Sync, the data just stays on that device. One catch: if you reset a forgotten Firefox account password, synced data can be wiped. Keep an exported backup.
 
 ## Job watch
+
+<p align="center">
+  <img src="docs/screenshots/jobs.png" alt="The Jobs page in settings: four new matching roles from watched companies and a job feed, each with Save, Hide and Apply, and filters for New, Saved, Opened and All." width="100%">
+</p>
+<p align="center"><sub>Shown with made-up companies and roles.</sub></p>
 
 Open settings → Jobs.
 
